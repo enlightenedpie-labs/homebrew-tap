@@ -1,0 +1,44 @@
+name: tap-test
+
+on:
+  pull_request:
+    paths:
+      - "Formula/**"
+  push:
+    branches: [main]
+    paths:
+      - "Formula/**"
+
+permissions:
+  contents: read
+
+jobs:
+  audit-and-install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout tap
+        uses: actions/checkout@v7
+
+      - name: Ensure Homebrew on PATH (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          if ! command -v brew >/dev/null 2>&1; then
+            NONINTERACTIVE=1 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+          fi
+          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          echo "/home/linuxbrew/.linuxbrew/bin" >> "$GITHUB_PATH"
+          echo "/home/linuxbrew/.linuxbrew/sbin" >> "$GITHUB_PATH"
+
+      - name: Audit and test formula
+        run: |
+          if [ ! -f ./Formula/golane.rb ]; then
+            echo "No Formula/golane.rb yet; skipping brew audit/install."
+            exit 0
+          fi
+          brew audit --strict --online ./Formula/golane.rb
+          brew install --formula ./Formula/golane.rb
+          brew test ./Formula/golane.rb
